@@ -1,0 +1,126 @@
+// Hearth & Ledger — the Alvarez household's budget data (November 2026).
+// Every figure on the site comes from this file; nothing is fetched from the network.
+// Amounts are US dollars. "planned" is the budget set at the start of the month,
+// "actual" is what the household has spent so far in November.
+
+export const HOUSEHOLD = {
+  name: "The Alvarez Family",
+  members: "2 adults + 2 kids (ages 9 and 6)",
+  home: "3-bedroom house, Austin TX",
+  month: "November 2026",
+  income: 6850, // monthly take-home pay, both salaries combined
+  note: "Figures are the household's own November numbers, updated 26 Nov 2026.",
+};
+
+// Budget categories. Savings is a transfer to savings, not spending, so the
+// dashboard counts "spent" as actual minus savings.
+export const CATEGORIES = [
+  { id: "housing", name: "Housing", icon: "⌂", planned: 1850, actual: 1850, note: "Mortgage + insurance" },
+  { id: "groceries", name: "Groceries", icon: "◉", planned: 720, actual: 684, note: "Weekly shops, incl. farmers' market" },
+  { id: "utilities", name: "Utilities", icon: "⚡", planned: 310, actual: 296, note: "Electric, water, internet, phone" },
+  { id: "transport", name: "Transport", icon: "➤", planned: 420, actual: 438, note: "Fuel, bus passes, one oil change" },
+  { id: "dining", name: "Dining out", icon: "✦", planned: 240, actual: 287, note: "Takeout + two family dinners" },
+  { id: "entertainment", name: "Entertainment", icon: "♪", planned: 150, actual: 132, note: "Streaming, movies, kids' arcade" },
+  { id: "health", name: "Health", icon: "✚", planned: 280, actual: 265, note: "Pharmacy, dentist check-up" },
+  { id: "kids", name: "Kids & school", icon: "✎", planned: 380, actual: 402, note: "School lunches, soccer fees, books" },
+  { id: "clothing", name: "Clothing", icon: "◍", planned: 120, actual: 86, note: "Winter jackets for the kids" },
+  { id: "debt", name: "Debt payoff", icon: "↺", planned: 450, actual: 450, note: "Extra payment on the credit card" },
+  { id: "personal", name: "Personal", icon: "☺", planned: 180, actual: 164, note: "Haircuts, gifts, pocket money" },
+  { id: "savings", name: "Savings", icon: "▣", planned: 750, actual: 750, note: "Auto-transfer on payday" },
+];
+
+// Monthly spending (excluding savings) for the last six months.
+export const MONTHS = [
+  { label: "Jun", spent: 4980 },
+  { label: "Jul", spent: 5120 },
+  { label: "Aug", spent: 4960 },
+  { label: "Sep", spent: 5210 },
+  { label: "Oct", spent: 5180 },
+  { label: "Nov", spent: 5054 },
+];
+
+// Recent transactions, newest first. The table shows the 30 latest of 87 this month.
+export const TRANSACTIONS = [
+  { date: "2026-11-26", merchant: "Whole Foods Market", category: "groceries", amount: 142.38 },
+  { date: "2026-11-25", merchant: "Shell — fuel", category: "transport", amount: 48.20 },
+  { date: "2026-11-25", merchant: "Netflix", category: "entertainment", amount: 15.49 },
+  { date: "2026-11-24", merchant: "Austin Energy", category: "utilities", amount: 132.40 },
+  { date: "2026-11-24", merchant: "Chipotle", category: "dining", amount: 38.60 },
+  { date: "2026-11-23", merchant: "Target — kids' jackets", category: "clothing", amount: 86.00 },
+  { date: "2026-11-23", merchant: "CVS Pharmacy", category: "health", amount: 42.15 },
+  { date: "2026-11-22", merchant: "HEB Grocery", category: "groceries", amount: 118.64 },
+  { date: "2026-11-22", merchant: "AMC Theatres", category: "entertainment", amount: 54.00 },
+  { date: "2026-11-21", merchant: "Uber", category: "transport", amount: 22.75 },
+  { date: "2026-11-21", merchant: "Soccer club fees", category: "kids", amount: 120.00 },
+  { date: "2026-11-20", merchant: "AT&T Internet", category: "utilities", amount: 79.00 },
+  { date: "2026-11-20", merchant: "Domino's Pizza", category: "dining", amount: 27.40 },
+  { date: "2026-11-19", merchant: "Costco", category: "groceries", amount: 96.20 },
+  { date: "2026-11-19", merchant: "Great Clips", category: "personal", amount: 48.00 },
+  { date: "2026-11-18", merchant: "Chevron — fuel", category: "transport", amount: 52.10 },
+  { date: "2026-11-18", merchant: "Amazon — school books", category: "kids", amount: 64.90 },
+  { date: "2026-11-17", merchant: "Olive Garden", category: "dining", amount: 86.30 },
+  { date: "2026-11-17", merchant: "Spotify", category: "entertainment", amount: 11.99 },
+  { date: "2026-11-16", merchant: "Walgreens", category: "health", amount: 58.20 },
+  { date: "2026-11-15", merchant: "HEB Grocery", category: "groceries", amount: 134.55 },
+  { date: "2026-11-15", merchant: "Jiffy Lube — oil change", category: "transport", amount: 89.00 },
+  { date: "2026-11-14", merchant: "City of Austin — water", category: "utilities", amount: 61.30 },
+  { date: "2026-11-14", merchant: "School lunch account", category: "kids", amount: 85.00 },
+  { date: "2026-11-13", merchant: "Trader Joe's", category: "groceries", amount: 74.80 },
+  { date: "2026-11-13", merchant: "Panera Bread", category: "dining", amount: 44.15 },
+  { date: "2026-11-12", merchant: "T-Mobile", category: "utilities", amount: 95.00 },
+  { date: "2026-11-12", merchant: "Old Navy", category: "clothing", amount: 0.00 },
+  { date: "2026-11-11", merchant: "Dentist — check-up", category: "health", amount: 120.00 },
+  { date: "2026-11-11", merchant: "Starbucks", category: "dining", amount: 18.90 },
+];
+
+// Upcoming bills after today.
+export const BILLS = [
+  { due: "Dec 1", name: "Mortgage", amount: 1850, autopay: true },
+  { due: "Dec 5", name: "Electric bill (est.)", amount: 140, autopay: false },
+  { due: "Dec 8", name: "Internet", amount: 79, autopay: true },
+  { due: "Dec 12", name: "Car insurance", amount: 168, autopay: true },
+  { due: "Dec 15", name: "Gym membership", amount: 45, autopay: true },
+  { due: "Dec 18", name: "Water bill (est.)", amount: 62, autopay: false },
+  { due: "Dec 20", name: "Mobile phones", amount: 95, autopay: true },
+];
+
+// Savings goals.
+export const GOALS = [
+  { id: "emergency", name: "Emergency fund", saved: 4200, target: 6000, note: "6 months of essentials is the goal" },
+  { id: "vacation", name: "Family vacation — Bali, Jul 2027", saved: 1850, target: 2500, note: "Flights + 7 nights for four" },
+  { id: "car", name: "New car", saved: 3400, target: 8000, note: "Down payment, replacing the 2012 Civic" },
+  { id: "college", name: "Kids' college fund", saved: 2100, target: 10000, note: "529 plan, $150 a month" },
+];
+
+// Helpers shared by every view. Money is formatted as US dollars, no cents
+// on big figures, cents on transactions.
+export function money(n, cents = false) {
+  return n.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: cents ? 2 : 0,
+    maximumFractionDigits: cents ? 2 : 0,
+  });
+}
+
+export function categoryById(id) {
+  return CATEGORIES.find((c) => c.id === id) || { name: id, icon: "•" };
+}
+
+export function plannedTotal() {
+  return CATEGORIES.reduce((s, c) => s + c.planned, 0);
+}
+
+export function actualTotal() {
+  return CATEGORIES.reduce((s, c) => s + c.actual, 0);
+}
+
+// Spending excluding the savings transfer.
+export function spentTotal() {
+  return CATEGORIES.filter((c) => c.id !== "savings").reduce((s, c) => s + c.actual, 0);
+}
+
+export function savingsTotal() {
+  const s = CATEGORIES.find((c) => c.id === "savings");
+  return s ? s.actual : 0;
+}
