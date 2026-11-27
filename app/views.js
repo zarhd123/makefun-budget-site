@@ -156,6 +156,7 @@ export function renderTransactions(state) {
         <button type="button" data-sort="date-asc" class="sort-btn">Oldest</button>
         <button type="button" data-sort="amount-desc" class="sort-btn">Largest</button>
         <button type="button" data-sort="amount-asc" class="sort-btn">Smallest</button>
+        <button type="button" data-sort="merchant-asc" class="sort-btn">Merchant A–Z</button>
       </div>
     </div>
     <p class="tx-count" id="tx-count"></p>

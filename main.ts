@@ -17,7 +17,7 @@
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 // Then open out/app/index.html, or serve out/app with any static server.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDossier } from "./vendor/makefun-frontend.ts";
@@ -38,6 +38,43 @@ if (shots.length < 3 || shots.length > 4) {
   throw new Error(`screenshots/ must hold 3 or 4 images, found ${shots.length}`);
 }
 
+// The shot manifest (shots.json) is the record of what each screenshot
+// shows: which route, at which viewport. The dossier lists the screenshots
+// but never checks them against it, so a manifest that drifted from the
+// directory would hand the judge shots it cannot place. Check the two
+// agree before anything is copied.
+const manifestPath = join(here, "shots.json");
+if (!existsSync(manifestPath)) {
+  throw new Error("shots.json is missing: the screenshot manifest was not written");
+}
+const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+if (!Array.isArray(manifest) || manifest.length !== shots.length) {
+  throw new Error(
+    `shots.json lists ${Array.isArray(manifest) ? manifest.length : "no"} shots but screenshots/ holds ${shots.length}`,
+  );
+}
+for (const shot of manifest) {
+  if (typeof shot !== "object" || shot === null || typeof shot.file !== "string" || !shots.includes(shot.file)) {
+    throw new Error(`shots.json names ${JSON.stringify(shot?.file)} but no such file is in screenshots/`);
+  }
+  const vp = shot.viewport ?? {};
+  if (typeof vp.width !== "number" || typeof vp.height !== "number") {
+    throw new Error(`shot ${shot.file} has no usable viewport in shots.json`);
+  }
+  const shortSide = Math.min(vp.width, vp.height);
+  const longSide = Math.max(vp.width, vp.height);
+  if (shortSide < 360 || longSide > 1280) {
+    throw new Error(
+      `shot ${shot.file} is ${vp.width}x${vp.height}: screenshots need a short side of at least 360 px and a long side of at most 1280 px`,
+    );
+  }
+}
+for (const file of shots) {
+  if (!manifest.some((shot) => shot.file === file)) {
+    throw new Error(`screenshots/${file} is not listed in shots.json: the manifest must name every shot`);
+  }
+}
+
 mkdirSync(outDir, { recursive: true });
 cpSync(appDir, join(outDir, "app"), { recursive: true });
 mkdirSync(join(outDir, "screenshots"), { recursive: true });
@@ -47,8 +84,9 @@ cpSync(shotsDir, join(outDir, "screenshots"), { recursive: true });
 // capped at 160 KiB, screenshots at 4 files of 256 KiB each, app/ at 993
 // files and directories and 16 MiB in all. buildDossier refuses anything
 // past those limits, so a bad hand-in fails here instead of at the gate.
+const dossierPath = join(outDir, "dossier.json");
 writeFileSync(
-  join(outDir, "dossier.json"),
+  dossierPath,
   buildDossier(outDir, {
     text_max_bytes: 163840,
     screenshots: { max: 4, max_bytes: 262144 },
@@ -58,6 +96,8 @@ writeFileSync(
 );
 
 const appFiles = readdirSync(appDir);
+const dossierBytes = statSync(dossierPath).size;
+const routes = [...new Set(manifest.map((shot) => String(shot.path)))];
 console.log(
-  `Hearth & Ledger: ${appFiles.length} files in app/, ${shots.length} screenshots, dossier written to ${join(outDir, "dossier.json")}`,
+  `Hearth & Ledger: ${appFiles.length} files in app/, ${shots.length} screenshots covering routes ${routes.join(", ")}, dossier ${dossierBytes} bytes at ${dossierPath}`,
 );

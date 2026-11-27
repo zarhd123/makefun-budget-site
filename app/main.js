@@ -75,6 +75,7 @@ function filteredTransactions() {
     "date-asc": (a, b) => (a.date > b.date ? 1 : -1),
     "amount-desc": (a, b) => b.amount - a.amount,
     "amount-asc": (a, b) => a.amount - b.amount,
+    "merchant-asc": (a, b) => a.merchant.localeCompare(b.merchant),
   };
   return list.sort(by[state.txSort]);
 }
