@@ -116,3 +116,50 @@ export function progressBar(pct, color = GREEN) {
   const p = Math.max(0, Math.min(100, pct));
   return `<div class="bar" role="img" aria-label="${p.toFixed(0)} percent"><span style="width:${p.toFixed(1)}%;background:${color}"></span></div>`;
 }
+
+// Line chart of a 12-month forecast. points: [{label, value}] — the starting
+// balance plus one point per month. goal: an optional horizontal dashed line
+// at the combined savings-goals target. The area under the line is filled so
+// the climb reads at a glance, even when the chart is shrunk.
+export function forecastLine(points, goal, opts = {}) {
+  const w = opts.width || 560;
+  const h = opts.height || 250;
+  const padL = 56;
+  const padR = 14;
+  const padT = 20;
+  const padB = 28;
+  const values = points.map((p) => p.value);
+  const top = Math.max(...values, goal || 0) * 1.05;
+  const bottom = 0;
+  const span = top - bottom || 1;
+  const x = (i) => padL + (i * (w - padL - padR)) / (points.length - 1);
+  const y = (v) => padT + ((top - v) / span) * (h - padT - padB);
+  const fmt = (v) => "$" + Math.round(v).toLocaleString("en-US");
+
+  let out = `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Twelve-month savings forecast">`;
+  // Gridlines with dollar labels.
+  for (const f of [0, 0.5, 1]) {
+    const v = bottom + span * f;
+    out += `<line x1="${padL}" y1="${y(v).toFixed(1)}" x2="${w - padR}" y2="${y(v).toFixed(1)}" stroke="${MIST}" stroke-width="1"/>`;
+    out += `<text x="${padL - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="${MUTED}">${fmt(v)}</text>`;
+  }
+  // Goal line.
+  if (goal) {
+    out += `<line x1="${padL}" y1="${y(goal).toFixed(1)}" x2="${w - padR}" y2="${y(goal).toFixed(1)}" stroke="${GOLD}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    out += `<text x="${w - padR}" y="${(y(goal) - 6).toFixed(1)}" text-anchor="end" font-size="11" font-weight="700" fill="#8a6d1f">Goals target ${fmt(goal)}</text>`;
+  }
+  // Area + line.
+  const line = points.map((p, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`).join(" ");
+  out += `<path d="${line} L ${x(points.length - 1).toFixed(1)} ${y(bottom).toFixed(1)} L ${x(0).toFixed(1)} ${y(bottom).toFixed(1)} Z" fill="${GREEN}" fill-opacity="0.12"/>`;
+  out += `<path d="${line}" fill="none" stroke="${GREEN}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  // Dots and month labels (every third month, plus the last).
+  points.forEach((p, i) => {
+    const last = i === points.length - 1;
+    out += `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="${last ? 5 : 3.5}" fill="${last ? TERRA : GREEN}"><title>${esc(p.label)}: ${fmt(p.value)}</title></circle>`;
+    if (i % 3 === 0 || last) {
+      out += `<text x="${x(i).toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="11.5" fill="${MUTED}">${esc(p.label)}</text>`;
+    }
+  });
+  out += "</svg>";
+  return out;
+}

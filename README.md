@@ -12,7 +12,11 @@ What it does:
 - **Budget** — all 12 categories with planned vs actual, remaining money and over/under badges. Edit any planned amount and the totals update live.
 - **Transactions** — the 30 latest of 87 November transactions. Search by merchant, filter by category, sort by date or amount, and add a transaction of your own — the category totals move with it.
 - **Goals** — four savings goals (emergency fund, Bali vacation, new car, college fund) with progress bars; tap Add $25 / $50 / $100 and watch them move.
-- **Planner** — a 50/30/20 split calculator from any take-home pay, compared with the household's real split, and a debt payoff calculator (balance, APR, monthly payment → months to debt-free and total interest).
+- **Planner** — a 50/30/20 split calculator from any take-home pay, compared with the household's real split; a snowball-vs-avalanche payoff plan for all three debts (months to debt-free and total interest side by side, pick the plan to follow); and a single-debt calculator (balance, APR, monthly payment → months to debt-free and total interest).
+- **Bills** — December 2026 on a calendar: every bill on its due day, the full list beside it, and mark-paid toggles that move the totals.
+- **Subscriptions** — an audit of all six subscriptions: cost, next charge, monthly and yearly totals, and a cancel/keep switch that shows what cancelling saves.
+- **Forecast** — a twelve-month projection of the savings balance with what-if sliders for pay, monthly savings and one new expense; the chart and the numbers recompute live.
+- **Insights** — what drives the spending, November against October, the biggest merchant and single spend, and the one tip that saves the most, all computed from the household's own numbers.
 
 ## Run it
 

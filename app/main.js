@@ -4,7 +4,8 @@
 // Goals pages change the numbers the other pages show, until the page reloads.
 
 import { HOUSEHOLD, CATEGORIES, MONTHS, TRANSACTIONS, BILLS, GOALS, money, categoryById } from "./data.js";
-import { renderDashboard, renderBudget, renderTransactions, transactionRow, renderGoals, renderPlanner, payoff } from "./views.js";
+import { renderDashboard, renderBudget, renderTransactions, transactionRow, renderGoals, renderPlanner, renderBills, renderSubscriptions, renderForecast, forecastPoints, renderInsights, payoff } from "./views.js";
+import { forecastLine } from "./charts.js";
 
 const state = {
   categories: CATEGORIES.map((c) => ({ ...c })),
@@ -15,6 +16,8 @@ const state = {
   txQuery: "",
   txFilter: "",
   txSort: "date-desc",
+  cancelled: [], // subscription ids the household cancelled in the audit
+  debtMethod: "avalanche", // the payoff plan the household follows
 };
 
 const ROUTES = {
@@ -23,6 +26,10 @@ const ROUTES = {
   "/transactions": { title: "Transactions", render: renderTransactions },
   "/goals": { title: "Goals", render: renderGoals },
   "/planner": { title: "Planner", render: renderPlanner },
+  "/bills": { title: "Bills", render: renderBills },
+  "/subscriptions": { title: "Subscriptions", render: renderSubscriptions },
+  "/forecast": { title: "Forecast", render: renderForecast },
+  "/insights": { title: "Insights", render: renderInsights },
 };
 
 const view = document.getElementById("view");
@@ -44,6 +51,67 @@ function wire(hash) {
   if (hash === "/transactions") wireTransactions();
   if (hash === "/goals") wireGoals();
   if (hash === "/planner") wirePlanner();
+  if (hash === "/bills") wireBills();
+  if (hash === "/subscriptions") wireSubscriptions();
+  if (hash === "/forecast") wireForecast();
+  // Insights is a computed read-only page: nothing to wire.
+}
+
+// Marking a bill paid flips its state and re-renders the calendar and totals.
+function wireBills() {
+  view.querySelectorAll(".bill-toggle").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const bill = state.bills.find((b) => b.day === Number(btn.dataset.bill));
+      if (!bill) return;
+      bill.paid = !bill.paid;
+      route();
+    });
+  });
+}
+
+// Cancelling a subscription removes it from the kept totals at once.
+function wireSubscriptions() {
+  view.querySelectorAll(".sub-toggle").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.sub;
+      const i = state.cancelled.indexOf(id);
+      if (i >= 0) state.cancelled.splice(i, 1);
+      else state.cancelled.push(id);
+      route();
+    });
+  });
+}
+
+// Forecast sliders: every move recomputes the chart, the summary and the
+// surplus box from the same forecastPoints helper the view renders with.
+function wireForecast() {
+  const income = document.getElementById("fc-income");
+  const savings = document.getElementById("fc-savings");
+  const expense = document.getElementById("fc-expense");
+  const chart = document.getElementById("fc-chart");
+  const summary = document.getElementById("fc-summary");
+  const out = document.getElementById("fc-out");
+  const paint = () => {
+    const dIncome = Number(income.value) || 0;
+    const save = Number(savings.value) || 0;
+    const extra = Number(expense.value) || 0;
+    document.getElementById("fc-income-val").textContent = money(HOUSEHOLD.income + dIncome);
+    document.getElementById("fc-savings-val").textContent = money(save);
+    document.getElementById("fc-expense-val").textContent = money(extra);
+    const goalsTarget = state.goals.reduce((s, g) => s + g.target, 0);
+    const { points, monthlyNet } = forecastPoints(state, dIncome, save, extra);
+    chart.innerHTML = forecastLine(points, goalsTarget);
+    const end = points[points.length - 1].value;
+    const monthsToTarget = monthlyNet > 0 ? Math.ceil((goalsTarget - points[0].value) / monthlyNet) : Infinity;
+    summary.textContent =
+      monthlyNet > 0
+        ? `With these settings the household reaches its combined ${money(goalsTarget)} goal in about ${monthsToTarget} months.`
+        : `With these settings the balance falls each month — the household would not reach its ${money(goalsTarget)} goal.`;
+    out.innerHTML = `
+      <div><span>Monthly surplus with these settings</span><b>${money(monthlyNet)}</b></div>
+      <div><span>Balance in November 2027</span><b>${money(end)}</b></div>`;
+  };
+  [income, savings, expense].forEach((el) => el.addEventListener("input", paint));
 }
 
 // Editing a planned amount recomputes the totals and the status badges at once.
@@ -144,6 +212,14 @@ function wireGoals() {
 
 // Planner calculators: every input re-computes its answers live.
 function wirePlanner() {
+  // Choosing a payoff plan marks it as the one the household follows.
+  view.querySelectorAll(".method-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.debtMethod = btn.dataset.method;
+      route();
+    });
+  });
+
   const incomeInput = document.getElementById("rule-income");
   const split = document.getElementById("rule-split");
   incomeInput.addEventListener("input", () => {

@@ -73,15 +73,16 @@ export const TRANSACTIONS = [
   { date: "2026-11-11", merchant: "Starbucks", category: "dining", amount: 18.90 },
 ];
 
-// Upcoming bills after today.
+// Upcoming bills after today. `day` is the December due day (the calendar
+// page renders December 2026 from it); `paid` is toggled on the Bills page.
 export const BILLS = [
-  { due: "Dec 1", name: "Mortgage", amount: 1850, autopay: true },
-  { due: "Dec 5", name: "Electric bill (est.)", amount: 140, autopay: false },
-  { due: "Dec 8", name: "Internet", amount: 79, autopay: true },
-  { due: "Dec 12", name: "Car insurance", amount: 168, autopay: true },
-  { due: "Dec 15", name: "Gym membership", amount: 45, autopay: true },
-  { due: "Dec 18", name: "Water bill (est.)", amount: 62, autopay: false },
-  { due: "Dec 20", name: "Mobile phones", amount: 95, autopay: true },
+  { due: "Dec 1", day: 1, name: "Mortgage", amount: 1850, autopay: true, paid: false },
+  { due: "Dec 5", day: 5, name: "Electric bill (est.)", amount: 140, autopay: false, paid: false },
+  { due: "Dec 8", day: 8, name: "Internet", amount: 79, autopay: true, paid: false },
+  { due: "Dec 12", day: 12, name: "Car insurance", amount: 168, autopay: true, paid: false },
+  { due: "Dec 15", day: 15, name: "Gym membership", amount: 45, autopay: true, paid: false },
+  { due: "Dec 18", day: 18, name: "Water bill (est.)", amount: 62, autopay: false, paid: false },
+  { due: "Dec 20", day: 20, name: "Mobile phones", amount: 95, autopay: true, paid: false },
 ];
 
 // Savings goals.
@@ -91,6 +92,37 @@ export const GOALS = [
   { id: "car", name: "New car", saved: 3400, target: 8000, note: "Down payment, replacing the 2012 Civic" },
   { id: "college", name: "Kids' college fund", saved: 2100, target: 10000, note: "529 plan, $150 a month" },
 ];
+
+// Recurring subscriptions. `cost` is per period; `next` is the next charge
+// date in December. The audit page lets the household cancel any of them
+// and see the saving at once. Netflix and Spotify also appear in the
+// November transactions at the same amounts; the gym matches the Dec 15 bill.
+export const SUBSCRIPTIONS = [
+  { id: "netflix", name: "Netflix", cost: 15.49, period: "month", next: "Dec 25", category: "entertainment", note: "Standard plan, 2 screens" },
+  { id: "spotify", name: "Spotify", cost: 11.99, period: "month", next: "Dec 17", category: "entertainment", note: "Family plan" },
+  { id: "prime", name: "Amazon Prime", cost: 14.99, period: "month", next: "Dec 3", category: "personal", note: "Delivery + video" },
+  { id: "icloud", name: "iCloud+ 200 GB", cost: 2.99, period: "month", next: "Dec 9", category: "utilities", note: "Photo backup for four phones" },
+  { id: "gym", name: "Austin Fitness Co-op", cost: 45.0, period: "month", next: "Dec 15", category: "health", note: "Family membership, both adults" },
+  { id: "abcmouse", name: "ABCmouse", cost: 9.99, period: "month", next: "Dec 11", category: "kids", note: "Learning app for the 6-year-old" },
+];
+
+// Every subscription here is monthly, so the monthly cost is the cost itself.
+export function subscriptionMonthly(sub) {
+  return sub.period === "year" ? sub.cost / 12 : sub.cost;
+}
+
+// The household's debts. Minimums total $195 a month; the household budgets
+// $450 a month for debt, so $255 of extra payment is aimed at one debt at
+// a time. Snowball aims the extra at the smallest balance first, avalanche
+// at the highest APR first — the two orders differ from the second debt on,
+// which is what makes the comparison worth showing.
+export const DEBTS = [
+  { id: "store", name: "Store card", balance: 640, apr: 26.9, min: 25, note: "Furniture store card" },
+  { id: "credit", name: "Credit card", balance: 3200, apr: 22.9, min: 95, note: "Main card, $150 minimum + $300 extra in v1" },
+  { id: "personal", name: "Personal loan", balance: 1850, apr: 11.5, min: 75, note: "Credit-union loan, fixed rate" },
+];
+
+export const DEBT_BUDGET = 450; // dollars a month the household puts to debt
 
 // Helpers shared by every view. Money is formatted as US dollars, no cents
 // on big figures, cents on transactions.
