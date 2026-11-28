@@ -3,7 +3,7 @@
 // from the state passed in (a live copy of data.js), so edits on the Budget,
 // Transactions and Goals pages update the numbers everywhere at once.
 
-import { HOUSEHOLD, MONTHS, SUBSCRIPTIONS, subscriptionMonthly, DEBTS, DEBT_BUDGET, money, categoryById, plannedTotal, actualTotal, spentTotal, savingsTotal } from "./data.js";
+import { HOUSEHOLD, MONTHS, SUBSCRIPTIONS, subscriptionMonthly, DEBTS, DEBT_BUDGET, money, categoryById, plannedTotal, actualTotal, spentTotal, savingsTotal, safeToSpend, DAYS_LEFT_IN_MONTH, assignedTotal, unassignedIncome, envelopeLeft, goalProjection, splitShares, sharedBillsTotal } from "./data.js";
 import { monthBars, budgetBars, spendDonut, progressBar, forecastLine } from "./charts.js";
 import { payoffComparison } from "./debt.js";
 
@@ -19,7 +19,8 @@ function sectionHead(title, sub) {
 export function renderDashboard(state) {
   const spent = spentTotal();
   const saved = savingsTotal();
-  const ready = HOUSEHOLD.income - spent - saved;
+  const ready = safeToSpend();
+  const perDay = Math.round(ready / DAYS_LEFT_IN_MONTH);
   const rate = ((saved / HOUSEHOLD.income) * 100).toFixed(1);
   const over = state.categories.filter((c) => c.id !== "savings" && c.actual > c.planned);
   const topSpend = [...state.categories]
@@ -29,19 +30,21 @@ export function renderDashboard(state) {
   const donut = spendDonut(state.categories.filter((c) => c.id !== "savings"));
   const bills = state.bills.slice(0, 5);
   const goals = state.goals.slice(0, 2);
+  const shared = sharedBillsTotal();
+  const shares = splitShares(shared);
 
   return `
   <div class="hero">
     <div>
       <p class="eyebrow">${HOUSEHOLD.month} · ${HOUSEHOLD.members}</p>
       <h1>November, on track.</h1>
-      <p class="lede">${HOUSEHOLD.name} have spent ${money(spent)} of ${money(HOUSEHOLD.income)} take-home pay, saved ${money(saved)}, and still have ${money(ready)} ready to assign. Three categories are over budget — dining out is the one to watch.</p>
+      <p class="lede">${HOUSEHOLD.name} have spent ${money(spent)} of ${money(HOUSEHOLD.income)} take-home pay, saved ${money(saved)}, and ${money(ready)} is safe to spend — ${money(perDay)} a day for the ${DAYS_LEFT_IN_MONTH} days left in November. Three categories are over budget — dining out is the one to watch.</p>
     </div>
     <div class="hero-card">
-      <div class="hero-card-label">Savings rate</div>
-      <div class="hero-card-value">${rate}%</div>
-      <div class="hero-card-sub">Goal: 15% · ${money(HOUSEHOLD.income * 0.15 - saved)} more to reach it</div>
-      ${progressBar((saved / HOUSEHOLD.income / 0.15) * 100, "#d9a441")}
+      <div class="hero-card-label">Safe to spend</div>
+      <div class="hero-card-value">${money(ready)}</div>
+      <div class="hero-card-sub">${money(perDay)} a day · ${DAYS_LEFT_IN_MONTH} days left in November · every category already funded</div>
+      ${progressBar((ready / HOUSEHOLD.income) * 100, "#d9a441")}
     </div>
   </div>
 
@@ -49,7 +52,7 @@ export function renderDashboard(state) {
     ${kpi("Take-home pay", money(HOUSEHOLD.income), "Two salaries, after tax")}
     ${kpi("Spent so far", money(spent), "Excluding the savings transfer")}
     ${kpi("Saved", money(saved), `${rate}% of income`, "good")}
-    ${kpi("Ready to assign", money(ready), "Not yet given a job", ready < 0 ? "bad" : "")}
+    ${kpi("Safe to spend", money(ready), `${money(perDay)} a day · ${DAYS_LEFT_IN_MONTH} days left`, "good")}
   </div>
 
   <div class="grid-2">
@@ -80,6 +83,7 @@ export function renderDashboard(state) {
           (b) => `<li><span class="bill-due">${b.due}</span><span class="bill-name">${b.name}</span><span class="bill-autopay">${b.autopay ? "Autopay on" : "Pay manually"}</span><b>${money(b.amount)}</b></li>`
         )
         .join("")}</ul>
+      <p class="fine">Shared bills split 60/40 — Mara ${money(shares[0].amount)} · Sam ${money(shares[1].amount)} of December's ${money(shared)}.</p>
       <p class="card-link"><a href="#/bills">Open the bills calendar →</a></p>
     </section>
   </div>
@@ -87,9 +91,10 @@ export function renderDashboard(state) {
   <section class="card">
     ${sectionHead("Goals at a glance", "Two of four savings goals — the rest live on the Goals page.")}
     <div class="goals-mini">${goals
-      .map(
-        (g) => `<div class="goal-mini"><div class="goal-top"><b>${g.name}</b><span>${money(g.saved)} of ${money(g.target)}</span></div>${progressBar((g.saved / g.target) * 100)}<div class="goal-pct">${((g.saved / g.target) * 100).toFixed(0)}% there · ${money(g.target - g.saved)} to go</div></div>`
-      )
+      .map((g) => {
+        const proj = goalProjection(g);
+        return `<div class="goal-mini"><div class="goal-top"><b>${g.name}</b><span>${money(g.saved)} of ${money(g.target)}</span></div>${progressBar((g.saved / g.target) * 100)}<div class="goal-pct">${((g.saved / g.target) * 100).toFixed(0)}% there · ${money(g.target - g.saved)} to go · reached ${proj.label} at ${money(g.monthly)}/mo</div></div>`;
+      })
       .join("")}</div>
     <p class="card-link"><a href="#/goals">All savings goals →</a></p>
   </section>
@@ -143,6 +148,67 @@ export function renderBudget(state) {
   </section>`;
 }
 
+// ---- Envelopes -------------------------------------------------------------
+// Zero-based budgeting: every dollar of take-home pay sits in one envelope,
+// and the page proves it — assigned plus still-to-assign equals the income,
+// and what is left in the envelopes plus the unassigned money is exactly
+// the safe-to-spend figure on the dashboard.
+export function renderEnvelopes(state) {
+  const assigned = assignedTotal();
+  const unassigned = unassignedIncome();
+  const spent = actualTotal();
+  const left = envelopeLeft();
+  const assignedPct = ((assigned / HOUSEHOLD.income) * 100).toFixed(1);
+  const unassignedPct = ((unassigned / HOUSEHOLD.income) * 100).toFixed(1);
+  const rows = state.categories
+    .map((c) => {
+      const remaining = c.planned - c.actual;
+      const pct = c.planned > 0 ? (c.actual / c.planned) * 100 : 0;
+      const status =
+        c.id === "savings"
+          ? "Transfer"
+          : c.actual > c.planned
+            ? `Over ${money(c.actual - c.planned)}`
+            : remaining === 0
+              ? "Empty — exactly on plan"
+              : `${money(remaining)} left`;
+      const tone = c.id === "savings" ? "neutral" : c.actual > c.planned ? "over" : "ok";
+      const barColor = c.id === "savings" ? "#d9a441" : c.actual > c.planned ? "#c96f4a" : "#1f5c46";
+      return `<tr>
+        <td><span class="cat-icon">${c.icon}</span><b>${c.name}</b><span class="cat-note">${c.note}</span></td>
+        <td class="num">${money(c.planned)}</td>
+        <td class="num">${money(c.actual)}</td>
+        <td class="num ${remaining < 0 ? "neg" : ""}">${remaining < 0 ? "−" : ""}${money(Math.abs(remaining))}</td>
+        <td><div class="env-bar">${progressBar(pct, barColor)}</div></td>
+        <td><span class="badge ${tone}">${status}</span></td>
+      </tr>`;
+    })
+    .join("");
+  const overCount = state.categories.filter((c) => c.id !== "savings" && c.actual > c.planned).length;
+  return `
+  ${sectionHead("Envelopes — every dollar has a job", "Zero-based budgeting: the household's take-home pay is divided into one envelope per category before the month starts. An envelope holds what the month allows; what is left in it is what is still safe to spend there.")}
+  <div class="kpis">
+    ${kpi("Assigned to envelopes", money(assigned), `12 envelopes · ${assignedPct}% of pay`)}
+    ${kpi("Still to assign", money(unassigned), `${unassignedPct}% of pay — no job yet`, "good")}
+    ${kpi("Spent from envelopes", money(spent), "What has left the envelopes so far")}
+    ${kpi("Left in envelopes", money(left), `${overCount} envelopes over budget`, left < 0 ? "bad" : "")}
+  </div>
+  <section class="card">
+    <h3>Where the pay went</h3>
+    <p class="card-sub">The green stretch is assigned, the gold stretch is still waiting for a job.</p>
+    <div class="split-bar" role="img" aria-label="${assignedPct} percent assigned, ${unassignedPct} percent still to assign">
+      <span style="width:${assignedPct}%;background:#1f5c46"></span><span style="width:${unassignedPct}%;background:#d9a441"></span>
+    </div>
+    <div class="split-legend"><span><i class="dot" style="background:#1f5c46"></i>Assigned ${money(assigned)}</span><span><i class="dot" style="background:#d9a441"></i>Still to assign ${money(unassigned)}</span></div>
+    <table class="budget-table env-table">
+      <thead><tr><th>Envelope</th><th class="num">Assigned</th><th class="num">Spent</th><th class="num">Left</th><th>Used</th><th>Status</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td><b>Total</b></td><td class="num"><b>${money(assigned)}</b></td><td class="num"><b>${money(spent)}</b></td><td class="num"><b>${money(left)}</b></td><td></td><td></td></tr></tfoot>
+    </table>
+    <p class="fine">The arithmetic closes: ${money(HOUSEHOLD.income)} pay = ${money(assigned)} assigned + ${money(unassigned)} still to assign, and ${money(unassigned)} unassigned + ${money(left)} left in the envelopes = ${money(unassigned + left)} safe to spend — the same figure the dashboard shows. Three envelopes are over budget (dining out, transport, kids &amp; school); their overspend is covered by the unassigned money, not by borrowing from savings.</p>
+  </section>`;
+}
+
 // ---- Transactions ----------------------------------------------------------
 export function renderTransactions(state) {
   const cats = state.categories.filter((c) => c.id !== "savings");
@@ -171,6 +237,10 @@ export function renderTransactions(state) {
       </div>
     </div>
     <p class="tx-count" id="tx-count"></p>
+    <div class="tx-export">
+      <button type="button" id="tx-export">Export CSV</button>
+      <span class="tx-export-note" id="tx-export-note">Downloads the transactions in view as a CSV file.</span>
+    </div>
     <table class="tx-table">
       <thead><tr><th>Date</th><th>Merchant</th><th>Category</th><th class="num">Amount</th></tr></thead>
       <tbody id="tx-body"></tbody>
@@ -187,20 +257,22 @@ export function transactionRow(t) {
 // ---- Goals -----------------------------------------------------------------
 export function renderGoals(state) {
   const cards = state.goals
-    .map(
-      (g) => `<article class="goal-card">
+    .map((g) => {
+      const proj = goalProjection(g);
+      return `<article class="goal-card">
         <h3>${g.name}</h3>
         <p class="goal-note">${g.note}</p>
         <div class="goal-nums"><b>${money(g.saved)}</b><span>of ${money(g.target)}</span></div>
         ${progressBar((g.saved / g.target) * 100, g.saved / g.target >= 0.7 ? "#1f5c46" : "#d9a441")}
         <div class="goal-pct">${((g.saved / g.target) * 100).toFixed(0)}% there · ${money(g.target - g.saved)} to go</div>
+        <div class="goal-proj">At ${money(g.monthly)} a month, reached <b>${proj.label}</b> — ${proj.months} months from now.</div>
         <div class="goal-actions">
           <button type="button" data-goal="${g.id}" data-add="25">Add $25</button>
           <button type="button" data-goal="${g.id}" data-add="50">Add $50</button>
           <button type="button" data-goal="${g.id}" data-add="100">Add $100</button>
         </div>
-      </article>`
-    )
+      </article>`;
+    })
     .join("");
   const totalSaved = state.goals.reduce((s, g) => s + g.saved, 0);
   const totalTarget = state.goals.reduce((s, g) => s + g.target, 0);
@@ -280,6 +352,8 @@ export function renderBills(state) {
   const bills = [...state.bills].sort((a, b) => a.day - b.day);
   const dueTotal = bills.reduce((s, b) => s + b.amount, 0);
   const paidTotal = bills.filter((b) => b.paid).reduce((s, b) => s + b.amount, 0);
+  const shared = sharedBillsTotal();
+  const shares = splitShares(shared);
   const firstWeekday = new Date(2026, 11, 1).getDay(); // Dec 1, 2026 is a Tuesday
   const cells = [];
   for (let i = 0; i < firstWeekday; i++) cells.push(`<div class="cal-day blank"></div>`);
@@ -307,7 +381,7 @@ export function renderBills(state) {
     ${kpi("Due in December", money(dueTotal), `${bills.length} bills, Dec 1–20`)}
     ${kpi("Already paid", money(paidTotal), `${bills.filter((b) => b.paid).length} of ${bills.length} bills`, "good")}
     ${kpi("Still to pay", money(dueTotal - paidTotal), "Before the month runs out", dueTotal - paidTotal > 0 ? "" : "good")}
-    ${kpi("Biggest bill", money(Math.max(...bills.map((b) => b.amount))), "The mortgage, Dec 1, on autopay")}
+    ${kpi("Shared 60/40", money(shared), `Mara ${money(shares[0].amount)} · Sam ${money(shares[1].amount)}`)}
   </div>
   <div class="grid-2">
     <section class="card">

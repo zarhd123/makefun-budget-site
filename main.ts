@@ -75,6 +75,28 @@ for (const file of shots) {
   }
 }
 
+// A screenshot must be a whole PNG or JPEG, not a renamed file: read the
+// magic bytes of each one, and its size. The gate checks the same, so a
+// bad file fails here instead of at submission.
+for (const file of shots) {
+  const bytes = readFileSync(join(shotsDir, file));
+  const png =
+    bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const jpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (!png && !jpeg) {
+    throw new Error(`screenshots/${file} is not a PNG or JPEG image`);
+  }
+  if (bytes.length > 262144) {
+    throw new Error(`screenshots/${file} is ${bytes.length} bytes: screenshots are capped at 256 KiB`);
+  }
+}
+
+// The judge reads how the site works on a phone, so at least one shot must
+// be at a phone's size (short side at most 500 px).
+if (!manifest.some((shot) => Math.min(shot.viewport.width, shot.viewport.height) <= 500)) {
+  throw new Error("shots.json needs one phone-size screenshot (short side at most 500 px)");
+}
+
 mkdirSync(outDir, { recursive: true });
 cpSync(appDir, join(outDir, "app"), { recursive: true });
 mkdirSync(join(outDir, "screenshots"), { recursive: true });

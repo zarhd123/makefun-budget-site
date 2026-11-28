@@ -4,7 +4,7 @@
 // Goals pages change the numbers the other pages show, until the page reloads.
 
 import { HOUSEHOLD, CATEGORIES, MONTHS, TRANSACTIONS, BILLS, GOALS, money, categoryById } from "./data.js";
-import { renderDashboard, renderBudget, renderTransactions, transactionRow, renderGoals, renderPlanner, renderBills, renderSubscriptions, renderForecast, forecastPoints, renderInsights, payoff } from "./views.js";
+import { renderDashboard, renderBudget, renderEnvelopes, renderTransactions, transactionRow, renderGoals, renderPlanner, renderBills, renderSubscriptions, renderForecast, forecastPoints, renderInsights, payoff } from "./views.js";
 import { forecastLine } from "./charts.js";
 
 const state = {
@@ -23,6 +23,7 @@ const state = {
 const ROUTES = {
   "/": { title: "Dashboard", render: renderDashboard },
   "/budget": { title: "Budget", render: renderBudget },
+  "/envelopes": { title: "Envelopes", render: renderEnvelopes },
   "/transactions": { title: "Transactions", render: renderTransactions },
   "/goals": { title: "Goals", render: renderGoals },
   "/planner": { title: "Planner", render: renderPlanner },
@@ -195,6 +196,28 @@ function wireTransactions() {
     e.target.reset();
     document.getElementById("tx-date").value = "2026-11-26";
     paintTransactions();
+  });
+
+  // Export CSV: downloads exactly the transactions in view (after search,
+  // filter and sort), then says what it wrote so the action is visible.
+  document.getElementById("tx-export").addEventListener("click", () => {
+    const list = filteredTransactions();
+    const header = "date,merchant,category,amount";
+    const lines = list.map((t) => {
+      const merchant = `"${t.merchant.replaceAll('"', '""')}"`;
+      return `${t.date},${merchant},${categoryById(t.category).name},${t.amount.toFixed(2)}`;
+    });
+    const csv = [header, ...lines].join("\n") + "\n";
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "hearth-ledger-transactions.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+    const total = list.reduce((s, t) => s + t.amount, 0);
+    document.getElementById("tx-export-note").textContent =
+      `Exported ${list.length} transactions (${money(total, true)}) as hearth-ledger-transactions.csv — ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.`;
   });
 }
 

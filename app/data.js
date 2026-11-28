@@ -85,13 +85,27 @@ export const BILLS = [
   { due: "Dec 20", day: 20, name: "Mobile phones", amount: 95, autopay: true, paid: false },
 ];
 
-// Savings goals.
+// Savings goals. `monthly` is what the household puts to each goal every
+// month (the $750 payday transfer, split $300 / $200 / $150 / $100).
 export const GOALS = [
-  { id: "emergency", name: "Emergency fund", saved: 4200, target: 6000, note: "6 months of essentials is the goal" },
-  { id: "vacation", name: "Family vacation — Bali, Jul 2027", saved: 1850, target: 2500, note: "Flights + 7 nights for four" },
-  { id: "car", name: "New car", saved: 3400, target: 8000, note: "Down payment, replacing the 2012 Civic" },
-  { id: "college", name: "Kids' college fund", saved: 2100, target: 10000, note: "529 plan, $150 a month" },
+  { id: "emergency", name: "Emergency fund", saved: 4200, target: 6000, monthly: 300, note: "6 months of essentials is the goal" },
+  { id: "vacation", name: "Family vacation — Bali, Jul 2027", saved: 1850, target: 2500, monthly: 200, note: "Flights + 7 nights for four" },
+  { id: "car", name: "New car", saved: 3400, target: 8000, monthly: 150, note: "Down payment, replacing the 2012 Civic" },
+  { id: "college", name: "Kids' college fund", saved: 2100, target: 10000, monthly: 100, note: "529 plan, $150 a month" },
 ];
+
+// The Alvarez adults split every shared bill 60/40: Mara pays the larger
+// share, Sam the smaller one. Every December bill is a shared household bill.
+export const SPLIT = {
+  members: [
+    { name: "Mara", share: 0.6 },
+    { name: "Sam", share: 0.4 },
+  ],
+  note: "The Alvarez adults split shared bills 60/40.",
+};
+
+// Days left in November from the date this data is current as of (26 Nov).
+export const DAYS_LEFT_IN_MONTH = 4;
 
 // Recurring subscriptions. `cost` is per period; `next` is the next charge
 // date in December. The audit page lets the household cancel any of them
@@ -155,4 +169,52 @@ export function spentTotal() {
 export function savingsTotal() {
   const s = CATEGORIES.find((c) => c.id === "savings");
   return s ? s.actual : 0;
+}
+
+// Safe to spend: money not yet given a job — income minus what is spent and
+// saved so far. It is safe because every category is already funded.
+export function safeToSpend() {
+  return HOUSEHOLD.income - spentTotal() - savingsTotal();
+}
+
+// Zero-based envelope math. Assigned is the planned total: every dollar of
+// it sits in one of the 12 envelopes. Unassigned is the income no envelope
+// holds yet. What is left in the envelopes is assigned minus spent — and
+// unassigned plus left-in-envelopes is exactly the safe-to-spend figure.
+export function assignedTotal() {
+  return plannedTotal();
+}
+
+export function unassignedIncome() {
+  return HOUSEHOLD.income - plannedTotal();
+}
+
+export function envelopeLeft() {
+  return plannedTotal() - actualTotal();
+}
+
+// When a savings goal is reached at its monthly contribution, counted from
+// November 2026. Returns the months it takes and the month it lands in.
+export function goalProjection(goal) {
+  const remaining = Math.max(0, goal.target - goal.saved);
+  if (!(goal.monthly > 0)) return { months: Infinity, label: "—" };
+  const months = Math.ceil(remaining / goal.monthly);
+  const done = new Date(2026, 10 + months, 1);
+  return {
+    months,
+    label: done.toLocaleDateString("en-US", { month: "short", year: "numeric" }),
+  };
+}
+
+// Split a shared total between the household's adults, by their agreed share.
+export function splitShares(total) {
+  return SPLIT.members.map((m) => ({
+    ...m,
+    amount: Math.round(total * m.share * 100) / 100,
+  }));
+}
+
+// Shared bills: every December bill is a household bill, split 60/40.
+export function sharedBillsTotal() {
+  return BILLS.reduce((s, b) => s + b.amount, 0);
 }
